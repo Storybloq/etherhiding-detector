@@ -1,0 +1,48 @@
+{
+  "name": "etherhiding-detector",
+  "version": "0.1.0",
+  "description": "Zero-dependency scanner for EtherHiding (UNC5142) blockchain-hosted malware loaders and PolinRider repo-side artifacts (VS Code folder-open tasks, fake-font payloads, typosquatted deps, force-push scripts) in JS/TS build configs and repos. Scans the working tree and full git history; never executes what it inspects.",
+  "bin": {
+    "etherhiding-detector": "scan.js"
+  },
+  "main": "scan.js",
+  "type": "commonjs",
+  "scripts": {
+    "scan": "node scan.js",
+    "test": "node test/run.js && node test/integration.js"
+  },
+  "keywords": [
+    "security",
+    "malware",
+    "etherhiding",
+    "unc5142",
+    "polinrider",
+    "supply-chain",
+    "typosquat",
+    "infostealer",
+    "nextjs",
+    "static-analysis",
+    "ioc",
+    "scanner"
+  ],
+  "license": "MIT",
+  "author": "Storybloq",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Storybloq/etherhiding-detector.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Storybloq/etherhiding-detector/issues"
+  },
+  "homepage": "https://github.com/Storybloq/etherhiding-detector#readme",
+  "engines": {
+    "node": ">=16"
+  },
+  "files": [
+    "scan.js",
+    "README.md",
+    "LICENSE",
+    "action.yml"
+  ],
+  "dependencies": {}
+}

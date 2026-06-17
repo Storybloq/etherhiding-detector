@@ -1,0 +1,25 @@
+name: ci
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [16, 20, 22] # zero-dep: prove it runs on the supported range
+    steps:
+      # Actions pinned to commit SHAs (not moving tags).
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: ${{ matrix.node }}
+      # Exercises the scanner end-to-end: unit fixtures + an integration test that
+      # spins up a temp git repo, force-orphans a loader, and asserts --all-objects
+      # catches it. (We don't scan THIS repo with itself — a detector's own source
+      # and fixtures contain IOC strings as data and would self-flag by design.)
+      - run: npm test

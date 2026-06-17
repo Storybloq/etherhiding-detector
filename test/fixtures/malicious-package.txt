@@ -1,0 +1,8 @@
+{
+  "name": "inert-fixture",
+  "version": "1.0.0",
+  "scripts": {
+    "build": "next build",
+    "postinstall": "node -e \"console.log('inert fixture: a real attack would fetch+run remote code here')\""
+  }
+}

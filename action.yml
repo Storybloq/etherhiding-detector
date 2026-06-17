@@ -1,0 +1,47 @@
+name: 'EtherHiding Detector'
+description: 'Fail the build if an EtherHiding/UNC5142-style loader or malicious code is found in JS/TS build-config files.'
+author: 'Storybloq'
+branding:
+  icon: 'shield'
+  color: 'red'
+inputs:
+  path:
+    description: 'Path to scan'
+    required: false
+    default: '.'
+  history:
+    description: 'Also scan ref-reachable git history (needs checkout fetch-depth: 0)'
+    required: false
+    default: 'false'
+  all-objects:
+    description: 'Exhaustive scan of every git object, including dangling/force-pushed payloads (slower; implies history)'
+    required: false
+    default: 'false'
+  fail-on:
+    description: 'Comma-separated severities that fail the build (e.g. "critical,high"). Empty = any finding fails.'
+    required: false
+    default: ''
+runs:
+  using: 'composite'
+  steps:
+    # Inputs are passed via env (never interpolated into the script body) and all
+    # expansions are quoted, so attacker-influenceable inputs cannot inject shell.
+    - shell: bash
+      env:
+        EHD_PATH: ${{ inputs.path }}
+        EHD_HISTORY: ${{ inputs.history }}
+        EHD_ALL_OBJECTS: ${{ inputs.all-objects }}
+        EHD_FAIL_ON: ${{ inputs.fail-on }}
+        EHD_ACTION_PATH: ${{ github.action_path }}
+      run: |
+        set -eo pipefail
+        args=()
+        if [ "$EHD_ALL_OBJECTS" = "true" ]; then
+          args+=("--all-objects")
+        elif [ "$EHD_HISTORY" = "true" ]; then
+          args+=("--history")
+        fi
+        if [ -n "$EHD_FAIL_ON" ]; then
+          args+=("--fail-on=$EHD_FAIL_ON")
+        fi
+        node "$EHD_ACTION_PATH/scan.js" ${args[@]+"${args[@]}"} -- "$EHD_PATH"

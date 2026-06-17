@@ -1,0 +1,16 @@
+// INERT TEST FIXTURE for etherhiding-detector — NOT real malware.
+// Contains IOC *strings* (inert data) and benign-but-suspicious patterns so the
+// scanner's rules fire. There is no working loader here. Never rename this to
+// next.config.js inside a real Next.js project.
+const path = require('path')
+const cp = require('child_process')
+
+module.exports = { reactStrictMode: true }
+
+// --- inert indicator strings (data only, used to exercise IOC rules) ---
+//   c2  = 198.105.127.210
+//   rpc = api.trongrid.io
+global._V = "8-4827"
+const _check = eval("1 + 1")
+function _neverCalled() { return cp.spawn('true', [], { detached: true, windowsHide: true, stdio: 'ignore' }) }
+const _BLOB = "k3Jf9aQ2pLxV7nW5rT4yU6cE1dG0hBz8mK2qP7vX9aL4sD6fG1hJ3kZ8xC5vB7nM2wQ4eR9tY6uI1oP3aS5dF7gH9jK0lZ2xC4vB6nM8wQ1eR3tY5uI7oP9aQ2pLxV7nW5rT4yU6cE1dG0hBz8mK2qP7vX9aL4sD6fG1hJ3kZ8xC5vB7nM2wQ4eR9tY6uI1oP3aS5dF7gH9jK0lZ2xC4vB6nM8wQ1eR3tY5uI7oP9aQ2pLxV7nW5rT4yU6cE1dG0hBz8mK2qP7vX9aL4sD6fG1hJ3kZ8xC5vB7nM2wQ4eR9tY6uI1oP3aS5dF7gH9jK0lZ2xC4vB6nM8wQ1eR3tY5uI7oP9aQ2pLxV7nW5rT4yU6cE1dG0hBz8mK2qP7vX9aL4sD6fG1hJ3kZ8xC5vB7nM2wQ4eR9tY6uI1oP3aS5dF7gH9jK0lZ2xC4vB6nM8wQ==" // high-entropy encoded blob (inert)
