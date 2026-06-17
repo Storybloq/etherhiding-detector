@@ -81,11 +81,12 @@ aren't recommended inside CI for the reason above.
 
 ## What it detects
 
-**Layer 1 — known IOCs (this campaign):** C2 IP `198.105.127.210`; the TRON/Aptos/BSC
-RPC hosts; on-chain dead-drop addresses; stage XOR keys; the in-process marker in all
-forms (`global.i` / `global._V`, dot **and** bracket access, both quote styles); the
-`_$_8dbe` obfuscation table variable (labeled *may mutate*); and an exact-hash match of
-the original dropper.
+**Layer 1 — known IOCs (this campaign):** the C2 IP (`198[.]105[.]127[.]210`, defanged
+here — decoded in `scan.js`); the TRON/Aptos/BSC RPC hosts; on-chain dead-drop addresses;
+stage XOR keys; the in-process marker in all forms (`global.i` / `global._V` /
+`global['!']`, dot **and** bracket access, both quote styles, `8-NNNN` / `8-NNNN-N`
+values); the `_$_` + 4-hex obfuscation-table variable (labeled *may mutate*); and an
+exact-hash match of the original dropper.
 
 **Layer 2 — generic heuristics (catch mutated / related variants), scoped to build configs:**
 
@@ -210,18 +211,22 @@ forensics. Treat this as **one** CI guard, not your whole hardening posture.
 ## Indicators of compromise
 
 ```
+(IOCs are DEFANGED below — "[.]" = "." and the XOR keys / dead-drop list live decoded in
+scan.js's KNOWN table — so this README does not itself trip the scanner under --all-objects.)
+
 Dropper: obfuscated block appended to next.config.js after module.exports
   sha256: e27abe7e810c79d71e8c1681ccd010d7ddbda6a9a34bf1124ba392a36ba9b476
-  markers: global._V / global.i = "8-4827" (also "8-4826"); obfuscation var _$_8dbe
-C2: 198.105.127.210  (ports 80/443; paths /verify-human/<id>, /u/f)
+  in-process marker: global._V / global.i set to a value shaped "8-NNNN" (e.g. 4827, 4826)
+  obfuscation-table variable: "_$_" + 4 hex (e.g. 8dbe)
+C2: 198[.]105[.]127[.]210  (ports 80/443; paths /verify-human/<id>, /u/f)
 RPC hosts (a web build never needs these):
-  api.trongrid.io  fullnode.mainnet.aptoslabs.com
-  bsc-dataseed.binance.org  bsc-rpc.publicnode.com
-XOR keys: 2[gWfGj;<:-93Z^C   m6:tTh^D)cBz?NM]
-(full TRON/Aptos/BSC dead-drop list is in scan.js -> KNOWN.deadDrops)
+  api[.]trongrid[.]io  fullnode[.]mainnet[.]aptoslabs[.]com
+  bsc-dataseed[.]binance[.]org  bsc-rpc[.]publicnode[.]com
+XOR keys + full TRON/Aptos/BSC dead-drop list: decoded in scan.js -> KNOWN.xorKeys / KNOWN.deadDrops
 
 PolinRider (same technique, distinct instance — these rotate per victim):
-  in-process marker: global['!'] = "8-1638-2"   obfuscation var _$_1e42
+  in-process marker: global['!'] set to a value shaped "8-NNNN-N" (e.g. 1638-2)
+  obfuscation-table variable: "_$_" + 4 hex (a different suffix from the EtherHiding one)
   fake font: fa-solid-400.woff2 (a JS payload carried under a font extension)
   VS Code: .vscode/tasks.json runOn "folderOpen"; settings allowAutomaticTasks
   npm typosquats: tailwind-mainanimation, tailwind-autoanimation,
@@ -243,19 +248,27 @@ network-fetches the code it inspects. The IOCs it ships are inert data. It is a
 
 - Heuristics favor low false positives on build configs. The **gate** is `--history
   --fail-on=critical,high` (config/`package.json` paths only — precise). `--all-objects`
-  is a **forensic-triage** mode: it treats every object as a potential config, so the
+  is a **forensic-triage** mode: it scans every git object incl. dangling ones, so the
   low-precision config-shape heuristics (mega-line/entropy/network/appended) are
-  **suppressed** for path-less objects and the remaining HIGH/MEDIUM hits are for human
-  triage — gate it at `--fail-on=critical`, where CRITICAL stays clean signal.
+  **suppressed** for path-less objects and HIGH/MEDIUM hits are for human triage — gate it
+  at `--fail-on=critical`. CRITICAL there is genuine indicator literals (C2 / keys /
+  dead-drops / markers / signatures) plus **dependency-key** typosquats — clean on normal
+  code, but a file that *documents* these (a security writeup, an IOC list) will
+  legitimately flag; triage it.
 - `--all-objects` reaches dangling/orphaned objects in the local store; objects that
   were already GC'd are gone (re-scan before `git gc`, or scan a fresh full clone).
+- `--all-objects` content-types path-less blobs for **VS Code folder-open tasks**; a
+  dangling fake-font or `temp_*_push.bat` whose only tell is its *name* (not its content)
+  is best caught in the working tree / ref-reachable history, where the path is known.
 - **Planned:** forged-commit detection (committer-timezone / push-date / unsigned
   anomalies), decoded-stage IOC signatures, and more config ecosystems.
 - IOC lists are point-in-time; PRs with new indicators welcome.
-- **Self-reference:** the scanner's own `scan.js` (and the synthetic test fixtures)
-  contain IOC strings *as data*, so scanning the detector with itself self-flags by
-  design. If you vendor `scan.js` into your repo, add `--exclude=scan.js`. (This
-  repo's CI runs the test suite, not a self-scan, for the same reason.)
+- **Self-reference:** `scan.js` is **self-clean** — every indicator it ships is
+  base64-encoded, so vendoring `scan.js` into your repo and scanning it (including
+  `--all-objects`) does **not** self-flag (regression-tested). The detector's *test
+  fixtures* still carry indicators as data, and this README's IOC list is **defanged**
+  for the same reason, so `--all-objects` on this repo is clean at `--fail-on=critical`.
+  This repo's CI runs the test suite, not a self-scan.
 
 ## License
 

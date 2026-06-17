@@ -1,6 +1,6 @@
 {
   "name": "etherhiding-detector",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Zero-dependency scanner for EtherHiding (UNC5142) blockchain-hosted malware loaders and PolinRider repo-side artifacts (VS Code folder-open tasks, fake-font payloads, typosquatted deps, force-push scripts) in JS/TS build configs and repos. Scans the working tree and full git history; never executes what it inspects.",
   "bin": {
     "etherhiding-detector": "scan.js"

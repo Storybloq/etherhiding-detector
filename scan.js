@@ -35,7 +35,7 @@ const path = require('path');
 const crypto = require('crypto');
 const cp = require('child_process');
 
-const VERSION = '0.1.0';
+const VERSION = '0.1.1';
 
 /* -------------------------------------------------------------------------- *
  * Known indicators of compromise (EtherHiding / UNC5142 campaign).
@@ -244,9 +244,23 @@ function analyze(file, content, opts) {
     for (const i of literalHits(content, sig))
       add('critical', 'ioc.pr.sig', 'Known PolinRider payload signature', i, REF_PR);
 
+  // typosquat npm names. Critical ONLY when the name is an actual dependency KEY in a
+  // parseable package.json (the attack); a mere substring (prose, a security writeup,
+  // even this tool's own README) is high — so it can't false-trip a --fail-on=critical
+  // gate (R4-2). depKeys is null unless this is a parseable package.json.
+  let depKeys = null;
+  if (isPkg) {
+    try {
+      const pj = JSON.parse(content);
+      depKeys = new Set([].concat(
+        Object.keys(pj.dependencies || {}), Object.keys(pj.devDependencies || {}),
+        Object.keys(pj.optionalDependencies || {}), Object.keys(pj.peerDependencies || {})));
+    } catch (_) { /* not parseable JSON — treat any hit as a substring (high) */ }
+  }
   for (const pkg of KNOWN.polinrider.pkgs)
     for (const i of literalHits(content, pkg))
-      add(isPkg ? 'critical' : 'high', 'ioc.pr.pkg', `Known PolinRider typosquat dependency (${pkg})`, i, REF_PR);
+      add(depKeys && depKeys.has(pkg) ? 'critical' : 'high', 'ioc.pr.pkg',
+        `Known PolinRider typosquat dependency (${pkg})`, i, REF_PR);
 
   if (isPushArtifact)
     add('critical', 'ioc.pr.pushartifact', 'PolinRider git force-push artifact (temp_*_push.bat)', 0, REF_PR);
@@ -275,9 +289,24 @@ function analyze(file, content, opts) {
     /* ---- Layer 2b: PolinRider structural tells (file-type gated, not config-shape) ---- */
     // VS Code auto-run: a task that runs on folder-open + the setting that allows it
     // silently — the campaign's editor-exec trigger.
-    if (isVscode && /tasks\.json/i.test(norm))
-      for (const i of literalHits(content, KNOWN.polinrider.vscodeTokens[0]))
-        add('high', 'heur.pr.vscodeautorun', 'VS Code task set to run on folder open (runOn folder-open)', i, REF_PR);
+    // folderOpen is also a *legitimate* VS Code feature, so severity is command-gated
+    // (FP-1): folder-open + a fetch/exec-shaped command = HIGH; folder-open + an ordinary
+    // command = MEDIUM ("review"), to stay out of the --fail-on=critical,high gate on
+    // benign repos. A tasks.json is recognized by path, or by JSON shape for path-less
+    // --all-objects blobs (R4-1: catches a dangling/force-pushed one).
+    const folderOpenTok = KNOWN.polinrider.vscodeTokens[0];
+    const isTasksJson = (isVscode && /tasks\.json/i.test(norm))
+      || (opts.pathless && /["']tasks["']\s*:/.test(content));
+    if (isTasksJson) {
+      const at = content.indexOf(folderOpenTok);
+      if (at !== -1) {
+        const suspicious = /\b(curl|wget|powershell|pwsh|iex|invoke-webrequest|invoke-expression|certutil|bitsadmin|mshta|base64|atob|child_process)\b|node\s+(?:-e|--eval)|\$\(|https?:\/\/|\.(?:bat|cmd|ps1|vbs|scr|hta)\b/i.test(content);
+        add(suspicious ? 'high' : 'medium', 'heur.pr.vscodeautorun',
+          suspicious ? 'VS Code task auto-runs on folder open with a fetch/exec command (runOn folder-open)'
+                     : 'VS Code task auto-runs on folder open — review the command (runOn folder-open)',
+          at, REF_PR);
+      }
+    }
     if (isVscode && /settings\.json/i.test(norm))
       for (const i of literalHits(content, KNOWN.polinrider.vscodeTokens[1]))
         add('medium', 'heur.pr.vscodeautotask', 'VS Code workspace allows tasks to auto-run', i, REF_PR);
@@ -401,12 +430,20 @@ const FONT_MAGIC = ['774F4632', '774F4646', '00010000', '4F54544F', '74727565', 
 function fakeFontFinding(file, buf) {
   if (!buf || buf.length < 4) return [];
   if (FONT_MAGIC.some((m) => buf.subarray(0, 4).equals(m))) return []; // genuine font
-  const peek = buf.subarray(0, 400).toString('latin1');
-  const flat = peek.replace(/\s+/g, ' ').trim();
-  // genuine code-execution tells = an actual payload (high); an HTML page where the
-  // font should be = almost always a botched/LFS download (medium, not a payload).
-  const codey = /\b(eval|Function|require|atob|child_process|spawn|exec|fromCharCode|module|exports)\b|=>/.test(peek);
-  const html = /^\s*(<!doctype html|<html|<\?xml|<svg)/i.test(peek);
+  const head = buf.subarray(0, 160).toString('latin1');
+  // Git-LFS pointer where a font should be = unresolved checkout, not a payload (FP-2).
+  if (/^version https:\/\/git-lfs\.github\.com\/spec\//.test(head))
+    return [{ severity: 'low', rule: 'heur.pr.fakefont',
+      title: 'Unresolved Git-LFS pointer in place of a font (not scanned)',
+      file, line: 1, evidence: 'git-lfs pointer — run `git lfs checkout` to scan the real asset', ref: REF_PR }];
+  // Scan the WHOLE text body for execution tells, not just a fixed head window — else a
+  // payload padded past byte 400 silently downgrades itself to medium (R4-3). Cap huge
+  // blobs. HTML where a font should be is almost always a botched download (medium).
+  const CAP = 2 * 1024 * 1024;
+  const body = (buf.length <= CAP ? buf : buf.subarray(0, CAP)).toString('latin1');
+  const flat = body.replace(/\s+/g, ' ').trim();
+  const codey = /\b(eval|Function|require|atob|child_process|spawn|exec|execSync|fromCharCode)\b|=>/.test(body);
+  const html = /^\s*(<!doctype html|<html|<\?xml|<svg)/i.test(head);
   const severity = codey ? 'high' : 'medium';
   const note = codey ? `embedded script: ${flat.slice(0, 80)}`
     : html ? 'contains HTML, not font data (usually a botched/LFS download — verify the asset)'
@@ -670,7 +707,9 @@ function main(argv) {
           const blobOpts = {
             ...opts,
             forceConfig: opts.allObjects || (!!b.path && CONFIG_RE.test(b.path)),
-            forcePkg: opts.allObjects || (!!b.path && /(^|\/)package\.json$/.test(b.path)),
+            // R4-2: do NOT force pkg on path-less blobs — else a typosquat name as a mere
+            // substring (docs/writeups) would fire critical. Real package.json keys only.
+            forcePkg: !!b.path && /(^|\/)package\.json$/.test(b.path),
             forceVscode: !!b.path && VSCODE_RE.test(b.path),
             forcePushArtifact: !!b.path && PR_PUSH_RE.test(b.path),
             forceJson: !!b.path && /\.json$/i.test(b.path),

@@ -20,6 +20,6 @@ jobs:
           node-version: ${{ matrix.node }}
       # Exercises the scanner end-to-end: unit fixtures + an integration test that
       # spins up a temp git repo, force-orphans a loader, and asserts --all-objects
-      # catches it. (We don't scan THIS repo with itself — a detector's own source
-      # and fixtures contain IOC strings as data and would self-flag by design.)
+      # catches it. (We run the tests, not a self-scan: scan.js itself is self-clean,
+      # but the test fixtures carry IOC strings as data and would flag by design.)
       - run: npm test

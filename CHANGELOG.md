@@ -3,6 +3,28 @@
 All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com/); this project uses semver.
 
+## [0.1.1] — 2026-06-17
+
+Accuracy pass on the PolinRider layer + `--all-objects` (from an adversarial review).
+
+### Fixed
+- **`heur.pr.vscodeautorun` severity is command-gated.** `runOn: "folderOpen"` is a
+  legitimate VS Code feature, so it no longer fires HIGH on its own (that broke the
+  recommended `--fail-on=critical,high` gate). HIGH only with a fetch/exec-shaped command
+  (`curl`/`wget`/`powershell`/`node -e`/`$(...)`/URL/script extension); otherwise MEDIUM.
+- **`ioc.pr.pkg` is critical only for a real dependency *key*** in a parseable
+  `package.json` — a typosquat name as a bare substring (prose, a README, an IOC list) is
+  HIGH, not critical. Path-less `--all-objects` blobs are no longer force-typed as
+  `package.json`. Fixes false-criticals on docs (incl. this tool's own README).
+- **`--all-objects` now catches dangling/force-pushed VS Code folder-open tasks** by
+  content-typing path-less `tasks.json` blobs (previously path-gated → missed).
+- **Fake-font scan reads the whole body**, not just the first 400 bytes, so a payload
+  padded past that window can't downgrade itself from HIGH to MEDIUM.
+- **Git-LFS pointer in place of a font** is reported LOW ("not scanned"), not a MEDIUM
+  fake-font false positive.
+- Defanged the README IOC table and rewrote the stale self-reference note (`scan.js` is
+  self-clean; `--exclude=scan.js` is no longer needed).
+
 ## [0.1.0] — 2026-06-17
 
 Initial release.
